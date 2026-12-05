@@ -274,8 +274,8 @@ in
         description = ''
           Install the vendor boot path (the vendor's signed shim and grub,
           plus one boot entry per recent eac generation) to the ESP whenever the
-          bootloader is installed. Only systemd-boot is hooked; with another
-          bootloader, run `eacnix-boot install` yourself.
+          bootloader is installed. systemd-boot, lanzaboote and limine are
+          hooked; with another bootloader, run `eacnix-boot install` yourself.
         '';
       };
 
@@ -301,11 +301,11 @@ in
         type = lib.types.bool;
         default = true;
         description = ''
-          Remove the eac specialisation from systemd-boot's menu (the entries
-          systemd-boot or lanzaboote write for it). Booting it from there runs
-          the vendor's kernel behind systemd-boot (and lanzaboote's stub), which
-          land in the measured chain instead of shim and grub; only
-          `eac-reboot` or the firmware entry is the compliant path.
+          Remove the eac specialisation from the boot menu (the entries
+          systemd-boot, lanzaboote or limine write for it). Booting it from
+          there runs the vendor's kernel behind that bootloader, which lands
+          in the measured chain instead of shim and grub; only `eac-reboot` or
+          the firmware entry is the compliant path.
         '';
       };
 
@@ -337,8 +337,10 @@ in
   config = lib.mkIf cfg.enable (
     let
       eacnix-boot = eacnixPkgs.eacnix-boot;
-      # lanzaboote is a separate module; `or` keeps configs without it working.
+      # lanzaboote and limine are separate modules; `or` keeps configs without
+      # them working.
       lanzaboote = config.boot.lanzaboote.enable or false;
+      limine = config.boot.loader.limine.enable or false;
       warnIfFailed = ''
         if ! ${installCommand}; then
           echo "warning: eacnix: the eac boot path was not updated (see above)." >&2
@@ -363,6 +365,12 @@ in
       ++ lib.optionals (cfg.boot.hideFromBootMenu && lanzaboote) [
         "--hide-uki-entries"
         "${config.boot.loader.efi.efiSysMountPoint}/EFI/Linux"
+      ]
+      # Limine regenerates its whole menu, specialisations included, in
+      # <ESP>/limine/limine.conf on every install.
+      ++ lib.optionals (cfg.boot.hideFromBootMenu && limine) [
+        "--hide-limine-entries"
+        "${config.boot.loader.efi.efiSysMountPoint}/limine/limine.conf"
       ];
       hideCommand = lib.escapeShellArgs (
         [
@@ -454,6 +462,11 @@ in
         # warns instead of failing the whole switch over the secondary path.
         boot.loader.systemd-boot.extraInstallCommands = lib.mkAfter warnIfFailed;
 
+        # Limine runs its installer through boot.loader.limine's own
+        # extraInstallCommands, injected right after it regenerates limine.conf;
+        # the eac path is installed the same way, after it.
+        boot.loader.limine.extraInstallCommands = lib.mkAfter warnIfFailed;
+
         # lanzaboote installs through boot.loader.external.installHook, which
         # NixOS runs as system.build.installBootLoader. Wrap it: lanzaboote
         # first (its failure fails the switch, as usual), then eacnix.
@@ -496,9 +509,9 @@ in
           }
         ];
 
-        warnings = lib.optional (!config.boot.loader.systemd-boot.enable && !lanzaboote) ''
+        warnings = lib.optional (!config.boot.loader.systemd-boot.enable && !lanzaboote && !limine) ''
           eacnix: the vendor boot path is only installed automatically alongside
-          systemd-boot or lanzaboote. Run this after each switch, or set
+          systemd-boot, lanzaboote or limine. Run this after each switch, or set
           eacnix.boot.install = false:
             ${installCommand}
         '';

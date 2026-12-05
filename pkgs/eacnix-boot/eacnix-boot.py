@@ -9,8 +9,10 @@ The layout under <esp>/EFI/<dir>/:
 Entries live outside /loader/entries so systemd-boot doesn't list them: booting
 them through systemd-boot would put an unsigned loader in the measured chain.
 For the same reason, `--hide-systemd-boot-entries` deletes the entries
-systemd-boot itself writes for the eac specialisation, and
-`--hide-uki-entries` deletes the UKIs lanzaboote builds for it.
+systemd-boot itself writes for the eac specialisation, `--hide-uki-entries`
+deletes the UKIs lanzaboote builds for it, and `--hide-limine-entries` strips
+the eac specialisation's menu entries from limine.conf, which Limine
+regenerates on every install.
 """
 
 import argparse
@@ -187,6 +189,72 @@ def hide(args):
         hide_systemd_boot_entries(args)
     if args.hide_uki_entries:
         hide_uki_entries(args)
+    if args.hide_limine_entries:
+        hide_limine_entries(args)
+
+
+def hide_limine_entries(args):
+    """Strip the eac specialisation's entries from limine.conf.
+
+    Limine rewrites <ESP>/limine/limine.conf on every install, listing each
+    generation's specialisations as their own menu entries; booting one runs
+    the vendor's kernel behind Limine, which lands in the measured chain
+    instead of shim and grub. Entries are matched by their `init=` path, the
+    same way systemd-boot's are. Like the others, this runs right after the
+    installer and removes them again.
+    """
+    if not args.subpath:
+        return  # In "system" mode every entry is an eac system; keep them.
+    conf = args.hide_limine_entries
+    if not os.path.isfile(conf):
+        return
+    with open(conf) as f:
+        text = f.read()
+    eac = {toplevel for _, toplevel in generations(args.profile, args.subpath)}
+
+    def is_eac(block):
+        m = re.search(r"^cmdline:.*\binit=(\S+)/init\b", block, re.MULTILINE)
+        return bool(m) and m.group(1) in eac
+
+    # Menu entries are `///title` headers with indented payload lines. Each
+    # header owns the lines up to the next header at its level or shallower.
+    entries = []  # (start, level, is_eac)
+    for m in re.finditer(r"^(/*)([^\s/].*)$", text, re.MULTILINE):
+        level = len(m.group(1))
+        if level == 0:
+            continue  # timeout:, wallpaper:, etc.
+        entries.append([m.start(), level, None])
+    for i, (start, _, _) in enumerate(entries):
+        end = entries[i + 1][0] if i + 1 < len(entries) else len(text)
+        entries[i][2] = is_eac(text[start:end])
+    # A header whose payload has no init= (Xen, or a header whose payload is
+    # the next header) is never an eac entry.
+    keep = [i for i, (_, _, eac) in enumerate(entries) if not eac]
+    if len(keep) == len(entries):
+        return
+    # Remove each eac entry together with the entries nested under it.
+    removed = set()
+    for i, (start, level, eac) in enumerate(entries):
+        if not eac:
+            continue
+        removed.add(i)
+        for j in range(i + 1, len(entries)):
+            if entries[j][1] > level:
+                removed.add(j)
+            else:
+                break
+    spans = sorted((entries[i][0], entries[i + 1][0] if i + 1 < len(entries) else len(text))
+                   for i in removed)
+    out, prev = [], 0
+    for start, end in spans:
+        out.append(text[prev:start])
+        prev = end
+    out.append(text[prev:])
+    new = "".join(out)
+    if new == text:
+        return
+    write_if_changed(conf, new)
+    log(f"hid {len(removed)} eac entr{'y' if len(removed) == 1 else 'ies'} from limine.conf")
 
 
 def hide_systemd_boot_entries(args):
@@ -328,6 +396,8 @@ def main():
                             help="delete systemd-boot's entries in DIR that boot an eac system")
         parser.add_argument("--hide-uki-entries", metavar="DIR",
                             help="delete lanzaboote's UKIs in DIR for the eac specialisation")
+        parser.add_argument("--hide-limine-entries", metavar="FILE",
+                            help="strip the eac specialisation's entries from limine.conf FILE")
 
     i = sub.add_parser("install", help="sync the vendor boot path on the ESP")
     i.add_argument("--esp", required=True)

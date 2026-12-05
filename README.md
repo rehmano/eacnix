@@ -14,7 +14,7 @@ EAC trusts. Nothing in that chain is built or signed locally.
 The first milestone is done. You can use eacnix today if your machine:
 
 - is x86_64 with UEFI, Secure Boot, and a TPM 2.0;
-- boots NixOS with **systemd-boot** or **lanzaboote** (detected
+- boots NixOS with **systemd-boot**, **lanzaboote** or **limine** (detected
   automatically);
 - doesn't need **locally built kernel modules** on the eac path (ZFS from
   nixpkgs, `xone`, and similar): the eac path leaves them out with a
@@ -113,7 +113,7 @@ Add the flake and enable the module:
 }
 ```
 
-Your configuration needs systemd-boot or lanzaboote, and
+Your configuration needs systemd-boot, lanzaboote or limine, and
 `boot.loader.efi.canTouchEfiVariables = true` so eacnix can create its
 firmware boot entry. With lanzaboote, keep Microsoft's keys enrolled next to
 yours (`autoEnrollKeys.includeMicrosoftKeys`, or `sbctl enroll-keys
@@ -168,19 +168,19 @@ Microsoft UEFI CA.
 | `eacnix.nvidia.flavor`         | `"open"`                 | `"open"` (615 branch, Turing and newer) or `"proprietary"` (580 branch), only for pre-Turing GPUs (Maxwell, Pascal, Volta), with limited support. `"proprietary"` uses Bazzite's LTS kernel, like the `bazzite-nvidia` image. |
 | `eacnix.bazzite.kernel`        | from `nvidia.flavor`     | `"ogc"` (Bazzite's current kernel) or `"ogc-lts"` (its LTS kernel, 6.18).                                                                                                                                                     |
 | `eacnix.mode`                  | `"specialisation"`       | `"specialisation"` adds an `eac` variant of each generation. `"system"` runs the vendor's kernel on the normal system too.                                                                                                    |
-| `eacnix.boot.install`          | `true`                   | Install the eac boot path after the bootloader's own install (systemd-boot or lanzaboote).                                                                                                                                    |
+| `eacnix.boot.install`          | `true`                   | Install the eac boot path after the bootloader's own install (systemd-boot, lanzaboote or limine).                                                                                                                                    |
 | `eacnix.boot.directory`        | `"eacnix"`               | eacnix's directory under `<ESP>/EFI`.                                                                                                                                                                                         |
 | `eacnix.boot.generations`      | `3`                      | eac generations kept on the ESP, for rollback.                                                                                                                                                                                |
 | `eacnix.boot.timeout`          | `3`                      | grub menu timeout, in seconds.                                                                                                                                                                                                |
 | `eacnix.boot.label`            | `"NixOS EAC"`            | Name of the firmware boot entry.                                                                                                                                                                                              |
 | `eacnix.boot.addToBootOrder`   | `false`                  | Append the entry to BootOrder so the firmware's boot menu lists it. eacnix only appends, and only behind another OS entry: it never reorders or removes entries.                                                              |
-| `eacnix.boot.hideFromBootMenu` | `true`                   | Remove the `eac` specialisation from the boot menu (the entries systemd-boot or lanzaboote write for it). Booting it from there would put the bootloader in the measured chain instead of shim and grub.                      |
+| `eacnix.boot.hideFromBootMenu` | `true`                   | Remove the `eac` specialisation from the boot menu (the entries systemd-boot, lanzaboote or limine write for it). Booting it from there would put the bootloader in the measured chain instead of shim and grub.                      |
 | `eacnix.kconfigServices`       | scx services, if enabled | Services that need the vendor's kernel config at `/boot/config-<release>` (libbpf).                                                                                                                                           |
 
 ### ESP usage
 
 eacnix writes only to `<ESP>/EFI/eacnix/` (and, with `hideFromBootMenu`,
-removes the entries systemd-boot or lanzaboote write for the eac
+removes the entries systemd-boot, lanzaboote or limine write for the eac
 specialisation). Generations that share a kernel or
 initrd share one copy, so expect about 50 MiB, and up to about 135 MiB with
 three generations that all have a different kernel. Each install checks free
@@ -224,6 +224,10 @@ once per vendor (`-fedora`, `-bazzite`):
   removed, and `eacnix-check` passes every check except `iommu` on the eac
   path.
 - `esp-full`: the installer on a nearly full ESP.
+- `limine-vm`: eacnix next to limine. limine's normal entry boots first, the
+  eac specialisation is stripped from its regenerated `limine.conf`, and the
+  eac path boots through Fedora's shim under Secure Boot; `eacnix-check`
+  passes every check except `iommu` on the eac path.
 - `lanzaboote-vm` runs on Fedora.
 - `secure-boot-vm-bazzite` and `secure-boot-vm-bazzite-lts` also run
   `eacnix.nvidia`, open and proprietary: through Universal Blue's MOK, the
@@ -270,8 +274,8 @@ in [docs/findings.md](docs/findings.md).
   fixes or revokes old boot components. Bazzite's kernel is fetched from
   ghcr.io, which prunes old images after a few months: an old pin stops being
   fetchable unless it's already in your Nix store or a cache.
-- **systemd-boot or lanzaboote.** With another bootloader, eacnix prints the
-  `eacnix-boot install` command to run after each switch.
+- **systemd-boot, lanzaboote or limine.** With another bootloader, eacnix
+  prints the `eacnix-boot install` command to run after each switch.
 - **Initrd secrets** (`boot.initrd.secrets`) aren't supported on the eac path.
 - **The measurements identify the system as NixOS.** grub measures the kernel
   command line, which contains `/nix/store/…-nixos-system-<hostname>-…`.

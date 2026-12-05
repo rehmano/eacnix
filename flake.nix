@@ -82,6 +82,7 @@
         lanzaboote-vm = pkgs.testers.runNixOSTest (
           import ./tests/lanzaboote-vm.nix { inherit lanzaboote; }
         );
+        limine-vm = pkgs.testers.runNixOSTest ./tests/limine-vm.nix;
         # kernelPackages tools that build from `kernel.src` with `kernel.stdenv`.
         kernel-tools = pkgs.linkFarmFromDrvs "eacnix-kernel-tools" (
           pkgs.lib.concatMap
