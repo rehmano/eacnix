@@ -29,9 +29,16 @@
         };
       };
       eacnixPkgs = import ./pkgs { inherit pkgs; };
+      # The EAC service package is unfree; build it with the unfree-enabled
+      # pkgs and pass it to the module as a specialArg, so users don't wire it
+      # by hand or set allowUnfree themselves.
+      eacnixSpecialArgs = {
+        easyanticheat-eos = pkgsUnfree.callPackage ./pkgs/easyanticheat-eos { };
+      };
     in
     {
       nixosModules.default = ./modules/eacnix.nix;
+      nixosModules.easyanticheat-eos = ./modules/easyanticheat-eos.nix;
 
       packages.${system} = {
         inherit (eacnixPkgs)
@@ -43,9 +50,17 @@
           eacnix-check
           ;
       };
-      # A package set, not a derivation, so it can't live in `packages`.
+      # A package set, not a derivation, so it can't live in `packages`. The
+      # EAC service package is unfree, so it lives here too, not in `packages`.
       legacyPackages.${system} = {
-        inherit (eacnixPkgs) linuxPackages-fedora linuxPackages-bazzite linuxPackages-bazzite-lts;
+        inherit (eacnixPkgs)
+          linuxPackages-fedora
+          linuxPackages-bazzite
+          linuxPackages-bazzite-lts
+          ;
+        # Built with the unfree-enabled pkgs; the module takes it as a
+        # specialArg so users don't set allowUnfree themselves.
+        easyanticheat-eos = pkgsUnfree.callPackage ./pkgs/easyanticheat-eos { };
       };
 
       checks.${system} = {
