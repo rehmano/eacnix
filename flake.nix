@@ -98,6 +98,11 @@
           import ./tests/lanzaboote-vm.nix { inherit lanzaboote; }
         );
         limine-vm = pkgs.testers.runNixOSTest ./tests/limine-vm.nix;
+        # The EAC service binary is unfree, so this needs the unfree pkgs,
+        # passed in as a specialArg the test node reads.
+        eac-service-vm = pkgsUnfree.testers.runNixOSTest (
+          import ./tests/eac-service-vm.nix { }
+        );
         # kernelPackages tools that build from `kernel.src` with `kernel.stdenv`.
         kernel-tools = pkgs.linkFarmFromDrvs "eacnix-kernel-tools" (
           pkgs.lib.concatMap
