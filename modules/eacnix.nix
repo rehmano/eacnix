@@ -65,6 +65,13 @@ let
         [ (lib.getOutput "modules" kernel) ] ++ lib.filter signed config.boot.extraModulePackages
       );
 
+      # openrazer builds an out-of-tree module against kernel.dev, which the
+      # vendor-signed kernel doesn't provide. Its NixOS module adds
+      # boot.kernelPackages.openrazer to boot.extraModulePackages, and that
+      # package's evaluation forces kernel.dev — which fails here even though
+      # the module tree filter above would drop it. Disable it in the eac
+      # path; the normal system keeps the mouse working.
+      hardware.openrazer.enable = lib.mkForce false;
       # NVIDIA: the vendor's signed open kernel modules and the userspace of the
       # same version, instead of modules built locally against the kernel.
       hardware.nvidia = lib.mkIf cfg.nvidia.enable {
