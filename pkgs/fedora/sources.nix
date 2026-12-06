@@ -16,7 +16,7 @@ in
     # builds from this.
     upstream = {
       url = "https://cdn.kernel.org/pub/linux/kernel/v${builtins.head (builtins.splitVersion version)}.x/linux-${version}.tar.xz";
-      hash = "sha256-baOpfPD3Qq1bM+HnU4rwYAuKruyoPpqdkz79LKnrBVg=";
+      hash = "sha256-xMu5DBL5DVnkkyC5qwtee33gwV3Vbt5bwMgboWsw5Z0=";
     };
     rpms = {
       core = {
