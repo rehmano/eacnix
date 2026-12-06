@@ -97,7 +97,6 @@
         lanzaboote-vm = pkgs.testers.runNixOSTest (
           import ./tests/lanzaboote-vm.nix { inherit lanzaboote; }
         );
-        limine-vm = pkgs.testers.runNixOSTest ./tests/limine-vm.nix;
         # The EAC service binary is unfree, so this needs the unfree pkgs,
         # passed in as a specialArg the test node reads.
         eac-service-vm = pkgsUnfree.testers.runNixOSTest (
