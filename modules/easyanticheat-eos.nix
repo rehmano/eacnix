@@ -1,93 +1,76 @@
-# Easy Anti-Cheat (Epic Online Services) Linux v2 service, declared natively
-# so it exists only in the eac boot. The package is Epic's own binary, fetched
-# at build time (see pkgs/easyanticheat-eos); this module declares the
-# socket-activated service the game connects to.
+# Easy Anti-Cheat (Epic Online Services) Linux v2 service, installed by the
+# game itself instead of packaged here.
 #
-# The units are merged into the `eac` specialisation when eacnix is enabled, so
-# they exist only in the compliant boot. Hosts without eacnix are unaffected.
+# On first launch of a protected game, Epic's setup reruns on the host
+# (steam-runtime-launch-client --host), asks for pkexec, and writes
+# /usr/local/bin/easyanticheat_eos plus its socket/service units and a
+# sockets.target.d drop-in into /usr/lib/systemd/system. That directory is
+# already on NixOS's unit search path. The setup fails with exit code 4 only
+# because those two directories don't exist on NixOS; creating them is
+# enough. It then adds the user's uid under
+# /var/lib/easyanticheat_eos/authorizedusers/ on its own — no authorizeuser
+# step.
 #
-# After switching, authorize your user once:
-#   sudo easyanticheat_eos authorizeuser --uid=<your uid>
+# The binary needs libsystemd.so.0, so nix-ld must expose it (see
+# nix-ld-libraries below). Epic's binary updates itself, so there is no
+# pinned hash to keep up with. The tradeoff is that the binary sits outside
+# Nix, and NixOS rollbacks don't remove it. Uninstall:
+#   sudo /usr/local/bin/easyanticheat_eos uninstall standalone
+# The setup logs to ~/.cache/com.epicgames.easyanticheat/service.log.
 {
   config,
   lib,
   pkgs,
-  # The package lives in this flake's pkgs, not nixpkgs; the flake passes it
-  # in as a specialArg. Falls back to a nixpkgs package of the same name.
-  easyanticheat-eos ? pkgs.easyanticheat-eos,
   ...
 }:
 
 let
   cfg = config.services.easyanticheat-eos;
   eacnixEnabled = config.eacnix.enable or false;
-  # In mode = "system" the eac config IS the whole system, so the units go
-  # at the top level; in mode = "specialisation" they go into the eac
-  # specialisation, which is the only place they make sense.
+  # In mode = "system" the eac config IS the whole system; otherwise the eac
+  # specialisation is the only place these make sense.
   eacnixMode = config.eacnix.mode or "specialisation";
-  # The systemd units, as the `systemd` subtree (services + sockets).
-  eacUnits = {
-    sockets.easyanticheat_eos = {
-      description = "Easy Anti-Cheat (Epic Online Services) - starts the anti-cheat service when a protected game launches";
-      documentation = [ "https://easy.ac" ];
-      # Abstract socket, verbatim from the embedded unit. NixOS has no
-      # listenSequentialPacket option, so this rides the generic [Socket]
-      # passthrough.
-      socketConfig.ListenSequentialPacket = "@easyanticheat_eos";
-      # Upstream enables the socket via the installer and keeps it alive with
-      # a sockets.target drop-in (Upholds=); NixOS equivalents:
-      wantedBy = [ "sockets.target" ];
-      upheldBy = [ "sockets.target" ];
-    };
-
-    services.easyanticheat_eos = {
-      description = "Easy Anti-Cheat (Epic Online Services)";
-      documentation = [ "https://easy.ac" ];
-      requires = [ "easyanticheat_eos.socket" ];
-      # Socket-activated only: no wantedBy — a game connecting to
-      # @easyanticheat_eos is the sole trigger.
-      startLimitIntervalSec = 10;
-      startLimitBurst = 20;
-      environment.EAC_MODE_SERVICE = "1";
-      serviceConfig = {
-        ExecStart = lib.getExe package;
-        Type = "notify";
-        NotifyAccess = "main";
-        NonBlocking = true;
-        TimeoutStartSec = 10;
-        # /var/lib/easyanticheat_eos (authorizedusers/<uid> state), created
-        # root-owned at service start.
-        StateDirectory = "easyanticheat_eos";
-      };
-    };
-  };
-  package = cfg.package;
+  # The directories Epic's setup writes its binary and units into. Created
+  # root-owned and empty; the setup fills them on first launch.
+  setupDirs = [
+    "/usr/local/bin"
+    "/usr/lib/systemd/system"
+  ];
 in
 {
   options.services.easyanticheat-eos = {
-    enable = lib.mkEnableOption "the Easy Anti-Cheat (Epic Online Services) service";
+    enable = lib.mkEnableOption "the Easy Anti-Cheat (Epic Online Services) service, installed by the game";
 
-    package = lib.mkOption {
-      type = lib.types.package;
-      default = easyanticheat-eos;
-      defaultText = lib.literalExpression "easyanticheat-eos";
-      description = "The package providing the easyanticheat_eos binary.";
+    nix-ld-libraries = lib.mkOption {
+      type = lib.types.listOf lib.types.package;
+      default = [ pkgs.systemdMinimal ];
+      defaultText = lib.literalExpression "[ pkgs.systemdMinimal ]";
+      description = ''
+        Libraries added to nix-ld's search path so Epic's
+        easyanticheat_eos binary (installed outside the Nix store by the
+        game's own setup) can resolve its dynamic dependencies. The binary
+        needs libsystemd.so.0, which systemdMinimal provides.
+      '';
     };
   };
 
   config = lib.mkIf cfg.enable {
-    # The service only makes sense on the eac boot: it runs under the
-    # vendor-signed kernel EAC requires. In mode = "system" the eac config
-    # is the whole system, so the units go at the top level; otherwise they
-    # merge into the eac specialisation, which is the only place they make
-    # sense. Without eacnix, only the binary is provided for manual runs.
-    systemd = lib.mkIf (eacnixEnabled && eacnixMode == "system") eacUnits;
+    # The directories the game's setup installs into. Without them the setup
+    # fails with exit code 4 and the service never appears.
+    systemd.tmpfiles.rules = map (d: "d ${d} 0755 root root -") setupDirs;
 
-    specialisation.eac.configuration = lib.mkIf (eacnixEnabled && eacnixMode == "specialisation") {
-      environment.systemPackages = [ package ];
-      systemd = eacUnits;
+    # nix-ld must be enabled for the out-of-store binary to run. The
+    # libraries option gives it libsystemd.so.0.
+    programs.nix-ld = {
+      enable = lib.mkDefault true;
+      libraries = cfg.nix-ld-libraries;
     };
 
-    environment.systemPackages = lib.mkIf (!eacnixEnabled) [ package ];
+    # The service only makes sense on the eac boot: it runs under the
+    # vendor-signed kernel EAC requires.
+    specialisation.eac.configuration = lib.mkIf (eacnixEnabled && eacnixMode == "specialisation") {
+      systemd.tmpfiles.rules = map (d: "d ${d} 0755 root root -") setupDirs;
+      programs.nix-ld.libraries = cfg.nix-ld-libraries;
+    };
   };
 }

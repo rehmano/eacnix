@@ -29,12 +29,6 @@
         };
       };
       eacnixPkgs = import ./pkgs { inherit pkgs; };
-      # The EAC service package is unfree; build it with the unfree-enabled
-      # pkgs and pass it to the module as a specialArg, so users don't wire it
-      # by hand or set allowUnfree themselves.
-      eacnixSpecialArgs = {
-        easyanticheat-eos = pkgsUnfree.callPackage ./pkgs/easyanticheat-eos { };
-      };
     in
     {
       nixosModules.default = ./modules/eacnix.nix;
@@ -50,17 +44,13 @@
           eacnix-check
           ;
       };
-      # A package set, not a derivation, so it can't live in `packages`. The
-      # EAC service package is unfree, so it lives here too, not in `packages`.
+      # A package set, not a derivation, so it can't live in `packages`.
       legacyPackages.${system} = {
         inherit (eacnixPkgs)
           linuxPackages-fedora
           linuxPackages-bazzite
           linuxPackages-bazzite-lts
           ;
-        # Built with the unfree-enabled pkgs; the module takes it as a
-        # specialArg so users don't set allowUnfree themselves.
-        easyanticheat-eos = pkgsUnfree.callPackage ./pkgs/easyanticheat-eos { };
       };
 
       checks.${system} = {
@@ -96,11 +86,6 @@
         esp-full = pkgs.testers.runNixOSTest ./tests/esp-full.nix;
         lanzaboote-vm = pkgs.testers.runNixOSTest (
           import ./tests/lanzaboote-vm.nix { inherit lanzaboote; }
-        );
-        # The EAC service binary is unfree, so this needs the unfree pkgs,
-        # passed in as a specialArg the test node reads.
-        eac-service-vm = pkgsUnfree.testers.runNixOSTest (
-          import ./tests/eac-service-vm.nix { }
         );
         # kernelPackages tools that build from `kernel.src` with `kernel.stdenv`.
         kernel-tools = pkgs.linkFarmFromDrvs "eacnix-kernel-tools" (

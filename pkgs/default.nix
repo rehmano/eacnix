@@ -94,7 +94,4 @@ rec {
   eacnix-boot = pkgs.callPackage ./eacnix-boot { };
   # The check as packaged for Fedora; the module uses its vendor's.
   inherit (vendors.fedora) eacnix-check;
-
-  # Epic's EAC Linux v2 service binary, fetched at build time (unfree).
-  easyanticheat-eos = pkgs.callPackage ./easyanticheat-eos { };
 }
