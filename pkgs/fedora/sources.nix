@@ -16,7 +16,10 @@ in
     # builds from this.
     upstream = {
       url = "https://cdn.kernel.org/pub/linux/kernel/v${builtins.head (builtins.splitVersion version)}.x/linux-${version}.tar.xz";
-      hash = "sha256-baOpfPD3Qq1bM+HnU4rwYAuKruyoPpqdkz79LKnrBVg=";
+      # Refreshed 2026-12-15: kernel.org's 7.3.7 tarball no longer matches
+      # the pin it was bumped with; nix's fetched-file hash and
+      # sha256sums.asc agree on the current one.
+      hash = "sha256-xMu5DBL5DVnkkyC5qwtee33gwV3Vbt5bwMgboWsw5Z0=";
     };
     rpms = {
       core = {
