@@ -26,23 +26,23 @@ let
   };
 in
 {
-  release = "44";
+  release = "45";
 
-  # Bazzite stable 44.20261012.1 (ghcr.io/ublue-os/bazzite:stable@sha256:5d49529c…).
+  # Bazzite stable 45.20261207.0 (ghcr.io/ublue-os/bazzite:stable@sha256:c26449834…).
   ogc = rec {
     flavor = "ogc";
     kernel = rec {
-      version = "7.2.9";
-      release = "ogc3.1.fc44";
+      version = "7.3.6";
+      release = "ogc4.1.fc45";
       modDirVersion = "${version}-${release}.x86_64";
       # Vanilla source of the same upstream version, for kernelPackages tools.
       upstream = {
         url = "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-${version}.tar.xz";
-        hash = "sha256-tMXfvlGjZKbH8DhpIA+IyOH3dANTkAXxS3/GvJG42Lo=";
+        hash = "sha256-gYPUdadqD6/6ktbNUAr0IfWJ39AwCg8QYLuHXhHUVyM=";
       };
-      # ghcr.io/ublue-os/akmods:ogc-44-${modDirVersion}
-      # @sha256:eb2de16215cbbd38bca0b1929bbfac1b157312655cfa7e138d8d213fe077ef5e
-      akmods = layer "akmods" "e0282fd2bba3dd1f386c791c40c1d57b0dcc2b49586653a1a62659cb5859f7db";
+      # ghcr.io/ublue-os/akmods:ogc-45-${modDirVersion}
+      # @sha256:9015b1fdce23dc3f712725c0c3cab356cae89729ca073900ed0ed64127fe7cdb
+      akmods = layer "akmods" "9015b1fdce23dc3f712725c0c3cab356cae89729ca073900ed0ed64127fe7cdb";
     };
 
     # Universal Blue's builds of NVIDIA's open kernel modules for this kernel,
@@ -50,36 +50,36 @@ in
     # version (the driver refuses modules of another version).
     nvidia = rec {
       proprietary = false;
-      version = "615.78.08";
-      # ghcr.io/ublue-os/akmods-nvidia-open:ogc-44-${kernel.modDirVersion}
-      # @sha256:c94ae195e720e52ccab0e9e1c1261081613b621d64d58018f6d03c0a0e2ad1c1
-      akmods = layer "akmods-nvidia-open" "29f0ea644b7095f517f0f2643f8d5a1ceaba3797f3063dee800d680be7ee2406";
-      kmod = "kmod-nvidia-${kernel.modDirVersion}-${version}-1.fc44.x86_64.rpm";
-      # nixpkgs' nvidiaPackages.mkDriver arguments (nixpkgs' new_feature).
+      version = "620.85.02";
+      # ghcr.io/ublue-os/akmods-nvidia-open:ogc-45-${kernel.modDirVersion}
+      # @sha256:ca293327ea34949167af80371d68bf6d248842ea6e231971fdf59458cd36d649
+      akmods = layer "akmods-nvidia-open" "ca293327ea34949167af80371d68bf6d248842ea6e231971fdf59458cd36d649";
+      kmod = "kmod-nvidia-${kernel.modDirVersion}-${version}-2.fc45.x86_64.rpm";
+      # nixpkgs' nvidiaPackages.mkDriver arguments (nixpkgs' production).
       userspace = {
         inherit version;
-        sha256_64bit = "sha256-Pj9t3cLudnoIGFMAr3vjyyhuznZpjS3eNSRZl4LQf/4=";
-        settingsSha256 = "sha256-inDRpG02sdDgHmlqgu/DsgK8OFdOt1fZIYyXdhlGC/c=";
-        persistencedSha256 = "sha256-RzeR6Ldct6MUxjnXRyThdh5Y3jjMehTVg85MtwuWNX4=";
+        sha256_64bit = "sha256-fk2KHmkMo9S5vVZQ0ZRQuGTvlw600Kizp038uEOV5TQ=";
+        settingsSha256 = "sha256-FNI2CPrH4Bwde4lHH4jiR8veuZLkz9mzJqnYfRRkMws=";
+        persistencedSha256 = "sha256-VpnStvOPKS7teaUY3enObBuDSaS4F1p71ZyXBV8T8as=";
       };
     };
   };
 
-  # Bazzite stable 44.20261012.1, NVIDIA image
-  # (ghcr.io/ublue-os/bazzite-nvidia:stable@sha256:3d13e825…).
+  # Bazzite stable 45.20261207.0, NVIDIA image
+  # (ghcr.io/ublue-os/bazzite-nvidia:stable@sha256:079ecff1e…).
   ogc-lts = rec {
     flavor = "ogc-lts";
     kernel = rec {
-      version = "6.18.56";
-      release = "ogc1.1.fc44";
+      version = "6.18.64";
+      release = "ogc1.1.fc45";
       modDirVersion = "${version}-${release}.x86_64";
       upstream = {
         url = "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${version}.tar.xz";
-        hash = "sha256-RjO72iq5Xq8qevQEEjZFHWdZxy5pRiZVMa9LOqzvv4k=";
+        hash = "sha256-Ag1FUQxTmXLm8UxccVZoeNO371b7CCs+CRNPLrqt5WI=";
       };
-      # ghcr.io/ublue-os/akmods:ogc-lts-44-${modDirVersion}
-      # @sha256:a728c03d80b502817db6b02a5606c48be9052d294995b9e0e2611e144d6f86e6
-      akmods = layer "akmods" "1a9a53044f2894f03abbcada7773569b5c664ec1728a9be637f0982959c0cf60";
+      # ghcr.io/ublue-os/akmods:ogc-lts-45-${modDirVersion}
+      # @sha256:c71b20aaa3499c7c8c5de5cc9519e219353c48c456fc08b932e8e82516af4093
+      akmods = layer "akmods" "c71b20aaa3499c7c8c5de5cc9519e219353c48c456fc08b932e8e82516af4093";
     };
 
     # Universal Blue's builds of NVIDIA's proprietary kernel modules (the 580
@@ -87,17 +87,22 @@ in
     # the same MOK, and NVIDIA's userspace at the exact same version.
     nvidia = rec {
       proprietary = true;
-      version = "580.178.04";
-      # ghcr.io/ublue-os/akmods-nvidia-lts:ogc-lts-44-${kernel.modDirVersion}
-      # @sha256:5503b8fa2b2f3496b1803a17d826ba6b345e387911f31e576ba4fc9b9f4af3f3
-      akmods = layer "akmods-nvidia-lts" "f0549d5ff20bf3bb264fd89a8dff98ab88cc1e6598ad81800097b7af1fac7e23";
-      kmod = "kmod-nvidia-${kernel.modDirVersion}-${version}-1.fc44.x86_64.rpm";
-      # nixpkgs' nvidiaPackages.mkDriver arguments (nixpkgs' legacy_580).
+      version = "580.196.11";
+      # ghcr.io/ublue-os/akmods-nvidia-lts:ogc-lts-45-${kernel.modDirVersion}
+      # @sha256:42a554e67596b78f3933de322ce67d66d0952a522a193febd09bdd2410f5ac84
+      akmods = layer "akmods-nvidia-lts" "42a554e67596b78f3933de322ce67d66d0952a522a193febd09bdd2410f5ac84";
+      kmod = "kmod-nvidia-${kernel.modDirVersion}-${version}-1.fc45.x86_64.rpm";
+      # nixpkgs' nvidiaPackages.mkDriver arguments. 580.196.11 has no
+      # nvidia-settings/nvidia-persistenced tags (the newest 580.* tags are
+      # 580.196.07, nixpkgs' legacy_580), so settings and persistenced come
+      # from that version.
       userspace = {
         inherit version;
-        sha256_64bit = "sha256-WXWobuRb/8tib1GuM9EWmxCBhqLqR61lHnLxP6S21vk=";
-        settingsSha256 = "sha256-KcrGHoR+ZMdsFyI4myU8/eVls2f8GkNSX/j2JnZndyM=";
-        persistencedSha256 = "sha256-3Omj160wtWdKAZDzWt/m/cbUTQ9DMJ1rSxMrnIrKXiw=";
+        settingsVersion = "580.196.07";
+        persistencedVersion = "580.196.07";
+        sha256_64bit = "sha256-/8mehS0xzA0B0kajU3TI/xgDW0rbMo6tTNBu+HjaxX4=";
+        settingsSha256 = "sha256-j7ENxh4VYIirMJSVVs2ei+NQULW5an8s4VQEwhVAqhc=";
+        persistencedSha256 = "sha256-s7nI5BlnUwwPVoDjdete6B2wjDcoVgDd0UK9aZBrk00=";
       };
     };
   };
